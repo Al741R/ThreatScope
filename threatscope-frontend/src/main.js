@@ -1,4 +1,12 @@
-import './assets/style.css'
+import './assets/styles/tokens.css'
+import './assets/styles/base.css'
+import './assets/styles/shell.css'
+import './assets/styles/controls.css'
+import './assets/styles/dashboard.css'
+import './assets/styles/vuln-card.css'
+import './assets/styles/states.css'
+import './assets/styles/assets.css'
+import './assets/styles/overlay.css'
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
