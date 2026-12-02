@@ -56,7 +56,7 @@ async function handleDelete(asset) {
   <div class="page-stack">
     <div class="page-heading">
       <h1>Asset Watchlist</h1>
-      <p>Manage internal software monitored by ThreatScope.</p>
+      <p>Maintain the software inventory ThreatScope monitors for new CVEs.</p>
     </div>
 
     <div v-if="feedbackMessage" class="alert alert-success">
