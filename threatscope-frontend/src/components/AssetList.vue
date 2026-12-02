@@ -20,38 +20,53 @@ const filteredAssets = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
 
   return props.assets.filter((asset) => {
+    const matchesStatus = statusFilter.value === 'All' || asset.status === statusFilter.value
     const matchesQuery =
       !query ||
-      [asset.vendor, asset.product, asset.version].some((value) =>
-        String(value).toLowerCase().includes(query)
+      [asset.vendor, asset.product, asset.version, asset.status].some((value) =>
+        String(value ?? '')
+          .toLowerCase()
+          .includes(query)
       )
-    const matchesStatus = statusFilter.value === 'All' || asset.status === statusFilter.value
 
-    return matchesQuery && matchesStatus
+    return matchesStatus && matchesQuery
   })
 })
+
+const statusOptions = ['All', 'Active', 'Retired']
 </script>
 
 <template>
-  <section class="panel">
-    <div class="panel-header">
-      <h2>Tracked Software Assets</h2>
-      <span class="count-pill">{{ assets.length }} total</span>
-    </div>
+  <section class="panel asset-list-panel">
+    <div class="panel-header asset-list-header">
+      <div class="asset-list-title">
+        <h2>Tracked Software Assets</h2>
+        <span class="count-pill">{{ assets.length }}</span>
+      </div>
 
-    <div v-if="assets.length > 0" class="asset-toolbar">
-      <label class="asset-search">
-        <span>Search assets</span>
-        <input v-model="searchQuery" type="search" placeholder="Vendor, product, or version">
-      </label>
-      <label class="asset-filter">
-        <span>Status</span>
-        <select v-model="statusFilter">
-          <option value="All">All statuses</option>
-          <option value="Active">Active</option>
-          <option value="Retired">Retired</option>
+      <div class="asset-list-controls">
+        <label class="asset-search">
+          <svg aria-hidden="true" viewBox="0 0 16 16">
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="m10.5 10.5 3 3" />
+          </svg>
+          <input v-model="searchQuery" type="search" placeholder="Search assets" aria-label="Search assets" />
+        </label>
+
+        <select
+          v-model="statusFilter"
+          class="asset-status-select"
+          aria-label="Filter assets by status"
+        >
+          <option
+            v-for="status in statusOptions"
+            :key="status"
+            :value="status"
+          >
+            {{ status }}
+          </option>
         </select>
-      </label>
+      </div>
     </div>
 
     <div v-if="loading" class="state-box">Loading asset watchlist...</div>
@@ -60,8 +75,8 @@ const filteredAssets = computed(() => {
       No software assets tracked yet. Add your first asset above.
     </div>
 
-    <div v-else-if="filteredAssets.length === 0" class="state-box state-empty">
-      No assets match the current search or status filter.
+    <div v-else-if="filteredAssets.length === 0" class="state-box">
+      No assets match your search or status filter.
     </div>
 
     <div v-else class="table-wrapper">
@@ -77,10 +92,10 @@ const filteredAssets = computed(() => {
         </thead>
         <tbody>
           <tr v-for="asset in filteredAssets" :key="asset.id">
-            <td data-label="Vendor"><code>{{ asset.vendor }}</code></td>
-            <td data-label="Product"><code>{{ asset.product }}</code></td>
-            <td data-label="Version">{{ asset.version }}</td>
-            <td data-label="Status">
+            <td><code>{{ asset.vendor }}</code></td>
+            <td><code>{{ asset.product }}</code></td>
+            <td>{{ asset.version }}</td>
+            <td>
               <span
                 class="badge"
                 :class="asset.status === 'Active' ? 'badge-active' : 'badge-retired'"
@@ -88,14 +103,25 @@ const filteredAssets = computed(() => {
                 {{ asset.status }}
               </span>
             </td>
-            <td class="actions-cell" data-label="Actions">
+            <td class="actions-cell">
               <button type="button" class="btn btn-sm btn-primary" @click="emit('scan', asset)">
+                <svg aria-hidden="true" viewBox="0 0 16 16">
+                  <circle cx="8" cy="8" r="6" />
+                  <circle cx="8" cy="8" r="2.5" />
+                  <path d="M8 2v3.5M14 8h-3.5" />
+                </svg>
                 Scan
               </button>
               <button type="button" class="btn btn-sm btn-secondary" @click="emit('edit', asset)">
+                <svg aria-hidden="true" viewBox="0 0 16 16">
+                  <path d="m10.8 2.2 3 3L5.2 13.8l-3.5.7.7-3.5zM9.3 3.7l3 3" />
+                </svg>
                 Edit
               </button>
               <button type="button" class="btn btn-sm btn-danger" @click="emit('delete', asset)">
+                <svg aria-hidden="true" viewBox="0 0 16 16">
+                  <path d="M3.5 5h9l-.6 9h-7.8zM2.5 3h11M6 3V1.8h4V3M6.5 7v4M9.5 7v4" />
+                </svg>
                 Delete
               </button>
             </td>

@@ -1,67 +1,60 @@
-*,
-*::before,
-*::after {
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Global reset */
+* {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(194, 164, 244, 0.35) transparent;
 }
 
 html {
-  min-width: 320px;
-  scroll-behavior: smooth;
+  color-scheme: dark;
 }
 
 body {
-  min-height: 100vh;
-  margin: 0;
-  background-color: var(--bg-page);
-  color: var(--text-primary);
   font-family: var(--font-sans);
-  line-height: 1.5;
+  background-color: var(--bg-page);
+
+  background-image:
+    radial-gradient(900px 420px at 50% -120px, rgba(139, 74, 227, 0.35), transparent 70%),
+    radial-gradient(620px 520px at -8% 55%, rgba(74, 29, 120, 0.5), transparent 70%),
+    radial-gradient(560px 460px at 108% 92%, rgba(139, 74, 227, 0.14), transparent 70%);
+
+  background-attachment: scroll;
+  background-repeat: no-repeat;
+  background-size: cover;
+
+  color: var(--text-primary);
+  line-height: 1.55;
+  min-height: 100vh;
+
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-button,
-a,
-input,
-select {
-  -webkit-tap-highlight-color: transparent;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-code,
-.mono {
-  font-family: var(--font-mono);
 }
 
 code {
-  padding: 0.15rem 0.4rem;
-  border-radius: var(--radius-sm);
-  background: rgba(148, 163, 184, 0.12);
-  font-size: 0.88em;
+  font-family: var(--font-mono);
+  background: rgba(194, 164, 244, 0.14);
+  color: #e4d7fb;
+  padding: 0.12rem 0.4rem;
+  border-radius: 5px;
+  font-size: 0.85rem;
 }
 
-.mono {
-  font-variant-numeric: tabular-nums;
+:focus-visible {
+  outline: 2px solid var(--purple-300);
+  outline-offset: 2px;
 }
 
+::selection {
+  background: rgba(139, 74, 227, 0.5);
+}
+/* Accessibility */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
   }
 }
