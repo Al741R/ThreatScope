@@ -72,21 +72,19 @@ function handleCancel() {
 <template>
   <section class="panel">
     <div class="panel-header">
-      <h2>
-        {{ isEditing ? 'Update Software Asset' : 'Add Software Asset' }}
-      </h2>
+      <h2>{{ isEditing ? 'Update Software Asset' : 'Add Software Asset' }}</h2>
       <span v-if="isEditing" class="badge badge-info">Editing #{{ editingAsset.id }}</span>
     </div>
 
     <form class="asset-form" @submit.prevent="handleSubmit">
-      <div class="form-grid asset-form-grid">
+      <div class="form-grid">
         <div class="form-group">
           <label for="vendor">Vendor</label>
           <input
             id="vendor"
             v-model="form.vendor"
             type="text"
-            placeholder="e.g. apache"
+            placeholder="e.g. microsoft, apache, php"
             required
           />
           <small v-if="assetStore.validationErrors.vendor" class="field-error">
@@ -100,7 +98,7 @@ function handleCancel() {
             id="product"
             v-model="form.product"
             type="text"
-            placeholder="e.g. http_server"
+            placeholder="e.g. windows_10, http_server"
             required
           />
           <small v-if="assetStore.validationErrors.product" class="field-error">
@@ -134,34 +132,22 @@ function handleCancel() {
         </div>
       </div>
 
-      <div class="asset-form-footer">
-        <p class="form-hint">
-          <svg aria-hidden="true" viewBox="0 0 16 16">
-            <circle cx="8" cy="8" r="6.25" />
-            <path d="M8 7v4M8 5h.01" />
-          </svg>
-          <span>
-            Use CIRCL slugs: lowercase with underscores — e.g.
-            <code>windows_10</code>, <code>http_server</code>.
-          </span>
-        </p>
+      <p class="form-hint">
+        Tip: Use lowercase names with underscores for multi-word products (e.g. <code>windows_10</code>) to match CIRCL lookups.
+      </p>
 
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary" :disabled="assetStore.submitting">
-            <svg v-if="!isEditing" aria-hidden="true" viewBox="0 0 16 16">
-              <path d="M8 3v10M3 8h10" />
-            </svg>
-            {{ assetStore.submitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Add to Watchlist' }}
-          </button>
-          <button
-            v-if="isEditing"
-            type="button"
-            class="btn btn-secondary"
-            @click="handleCancel"
-          >
-            Cancel
-          </button>
-        </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" :disabled="assetStore.submitting">
+          {{ assetStore.submitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Add to Watchlist' }}
+        </button>
+        <button
+          v-if="isEditing"
+          type="button"
+          class="btn btn-secondary"
+          @click="handleCancel"
+        >
+          Cancel
+        </button>
       </div>
     </form>
   </section>
