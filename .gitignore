@@ -1,11 +1,3 @@
-# AI Assistant Configs
-.claude/
-CLAUDE.md
-AGENTS.md
-.mcp.json
-boost.json
-
-# Environment Variables
 .env
 node_modules/
 dist/
