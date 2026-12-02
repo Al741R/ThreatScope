@@ -33,7 +33,6 @@ const filteredAssets = computed(() => {
   })
 })
 
-const statusOptions = ['All', 'Active', 'Retired']
 </script>
 
 <template>
@@ -41,32 +40,23 @@ const statusOptions = ['All', 'Active', 'Retired']
     <div class="panel-header asset-list-header">
       <div class="asset-list-title">
         <h2>Tracked Software Assets</h2>
-        <span class="count-pill">{{ assets.length }}</span>
+        <span class="count-pill">{{ assets.length }} total</span>
       </div>
+    </div>
 
-      <div class="asset-list-controls">
-        <label class="asset-search">
-          <svg aria-hidden="true" viewBox="0 0 16 16">
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="m10.5 10.5 3 3" />
-          </svg>
-          <input v-model="searchQuery" type="search" placeholder="Search assets" aria-label="Search assets" />
-        </label>
-
-        <select
-          v-model="statusFilter"
-          class="asset-status-select"
-          aria-label="Filter assets by status"
-        >
-          <option
-            v-for="status in statusOptions"
-            :key="status"
-            :value="status"
-          >
-            {{ status }}
-          </option>
+    <div v-if="assets.length > 0" class="asset-toolbar">
+      <label class="asset-search">
+        <span>Search assets</span>
+        <input v-model="searchQuery" type="search" placeholder="Vendor, product, or version">
+      </label>
+      <label class="asset-filter">
+        <span>Status</span>
+        <select v-model="statusFilter">
+          <option value="All">All statuses</option>
+          <option value="Active">Active</option>
+          <option value="Retired">Retired</option>
         </select>
-      </div>
+      </label>
     </div>
 
     <div v-if="loading" class="state-box">Loading asset watchlist...</div>
@@ -75,8 +65,8 @@ const statusOptions = ['All', 'Active', 'Retired']
       No software assets tracked yet. Add your first asset above.
     </div>
 
-    <div v-else-if="filteredAssets.length === 0" class="state-box">
-      No assets match your search or status filter.
+    <div v-else-if="filteredAssets.length === 0" class="state-box state-empty">
+      No assets match the current search or status filter.
     </div>
 
     <div v-else class="table-wrapper">
@@ -92,10 +82,10 @@ const statusOptions = ['All', 'Active', 'Retired']
         </thead>
         <tbody>
           <tr v-for="asset in filteredAssets" :key="asset.id">
-            <td><code>{{ asset.vendor }}</code></td>
-            <td><code>{{ asset.product }}</code></td>
-            <td>{{ asset.version }}</td>
-            <td>
+            <td data-label="Vendor"><code>{{ asset.vendor }}</code></td>
+            <td data-label="Product"><code>{{ asset.product }}</code></td>
+            <td data-label="Version">{{ asset.version }}</td>
+            <td data-label="Status">
               <span
                 class="badge"
                 :class="asset.status === 'Active' ? 'badge-active' : 'badge-retired'"
@@ -103,7 +93,7 @@ const statusOptions = ['All', 'Active', 'Retired']
                 {{ asset.status }}
               </span>
             </td>
-            <td class="actions-cell">
+            <td class="actions-cell" data-label="Actions">
               <button type="button" class="btn btn-sm btn-primary" @click="emit('scan', asset)">
                 <svg aria-hidden="true" viewBox="0 0 16 16">
                   <circle cx="8" cy="8" r="6" />
