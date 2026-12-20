@@ -32,7 +32,9 @@ class EloquentAssetRepository implements AssetRepositoryInterface
     {
         $asset->update($data);
 
-        return $asset->fresh();
+        // refresh() throws ModelNotFoundException (a 404) if the row was
+        // deleted in the meantime, instead of returning null like fresh().
+        return $asset->refresh();
     }
 
     public function delete(Asset $asset): void

@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Asset;
 use App\Repositories\Contracts\AssetRepositoryInterface;
 use App\Repositories\EloquentAssetRepository;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AssetApiTest extends TestCase
@@ -92,5 +94,15 @@ class AssetApiTest extends TestCase
         $this->deleteJson("/api/assets/{$asset->id}")->assertOk();
 
         $this->assertDatabaseMissing('assets', ['id' => $asset->id]);
+    }
+
+    public function test_repository_update_throws_not_found_if_the_row_was_deleted(): void
+    {
+        $asset = $this->makeAsset();
+        DB::table('assets')->where('id', $asset->id)->delete();
+
+        $this->expectException(ModelNotFoundException::class);
+
+        $this->app->make(AssetRepositoryInterface::class)->update($asset, ['status' => 'Retired']);
     }
 }
