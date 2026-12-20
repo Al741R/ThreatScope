@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
+use App\Repositories\Contracts\AssetRepositoryInterface;
+use App\Services\Cvss\CvssScoreExtractor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -13,12 +15,19 @@ class ScannerController extends Controller
 {
     private const CIRCL_BASE_URL = 'https://vulnerability.circl.lu/api/search';
 
+    public function __construct(
+        private readonly AssetRepositoryInterface $assets, // Repository Pattern
+        private readonly CvssScoreExtractor $cvss,          // Strategy Pattern
+    ) {}
+
     /**
      * Scan a saved asset from the local database against CIRCL.
      * GET /api/assets/{asset}/scan
      */
-    public function scanAsset(Asset $asset): JsonResponse
+    public function scanAsset(int $id): JsonResponse
     {
+        $asset = $this->assets->findOrFail($id);
+
         return $this->fetchVulnerabilities(
             $asset->vendor,
             $asset->product,
@@ -80,6 +89,7 @@ class ScannerController extends Controller
             if ($scoreCmp !== 0) {
                 return $scoreCmp;
             }
+
             return strcmp($b['published'] ?? '', $a['published'] ?? '');
         });
 
@@ -115,7 +125,7 @@ class ScannerController extends Controller
     {
         $rawResults = $payload['results'] ?? $payload;
 
-        if (!is_array($rawResults) || empty($rawResults)) {
+        if (! is_array($rawResults) || empty($rawResults)) {
             return [];
         }
 
@@ -127,7 +137,7 @@ class ScannerController extends Controller
         $deduped = [];
 
         foreach ($grouped as $source => $entries) {
-            if (!is_array($entries)) {
+            if (! is_array($entries)) {
                 continue;
             }
 
@@ -141,7 +151,7 @@ class ScannerController extends Controller
                     $record = $entry[1];
                 }
 
-                if (!is_array($record)) {
+                if (! is_array($record)) {
                     continue;
                 }
 
@@ -157,7 +167,7 @@ class ScannerController extends Controller
                     continue;
                 }
 
-                $score = $this->extractCvssScore($record);
+                $score = $this->cvss->extract($record);
                 $description = $this->extractDescription($record);
                 $published = $this->extractPublishedDate($record);
 
@@ -168,11 +178,11 @@ class ScannerController extends Controller
                     'summary' => $description,
                     'published' => $published,
                     'source' => (string) $source,
-                    'url' => 'https://vulnerability.circl.lu/vuln/' . rawurlencode($cveId),
+                    'url' => 'https://vulnerability.circl.lu/vuln/'.rawurlencode($cveId),
                 ];
 
                 // Keep the richer record when multiple feeds report the same CVE
-                if (!isset($deduped[$cveId])) {
+                if (! isset($deduped[$cveId])) {
                     $deduped[$cveId] = $parsed;
                 } else {
                     if ($deduped[$cveId]['cvss_score'] === null && $parsed['cvss_score'] !== null) {
@@ -192,56 +202,6 @@ class ScannerController extends Controller
         return array_values($deduped);
     }
 
-    private function extractCvssScore(array $record): ?float
-    {
-        // 1. CVE 5.x format (containers.cna.metrics & containers.adp[].metrics)
-        $metricGroups = [];
-        $cnaMetrics = data_get($record, 'containers.cna.metrics');
-        if (is_array($cnaMetrics)) {
-            $metricGroups = array_merge($metricGroups, $cnaMetrics);
-        }
-
-        $adpList = data_get($record, 'containers.adp');
-        if (is_array($adpList)) {
-            foreach ($adpList as $adp) {
-                if (isset($adp['metrics']) && is_array($adp['metrics'])) {
-                    $metricGroups = array_merge($metricGroups, $adp['metrics']);
-                }
-            }
-        }
-
-        foreach ($metricGroups as $metric) {
-            foreach (['cvssV4_0', 'cvssV3_1', 'cvssV3_0', 'cvssV2_0'] as $key) {
-                $val = data_get($metric, "{$key}.baseScore");
-                if (is_numeric($val)) {
-                    return round((float) $val, 1);
-                }
-            }
-        }
-
-        // 2. NVD 2.0 format
-        foreach ([
-            'metrics.cvssMetricV40.0.cvssData.baseScore',
-            'metrics.cvssMetricV31.0.cvssData.baseScore',
-            'metrics.cvssMetricV30.0.cvssData.baseScore',
-            'metrics.cvssMetricV2.0.cvssData.baseScore',
-        ] as $path) {
-            $val = data_get($record, $path);
-            if (is_numeric($val)) {
-                return round((float) $val, 1);
-            }
-        }
-
-        // 3. Flat / legacy format
-        foreach (['cvss3', 'cvss', 'cvss_score'] as $field) {
-            if (isset($record[$field]) && is_numeric($record[$field])) {
-                return round((float) $record[$field], 1);
-            }
-        }
-
-        return null;
-    }
-
     private function extractDescription(array $record): string
     {
         $candidates = [
@@ -252,11 +212,11 @@ class ScannerController extends Controller
         foreach ($candidates as $list) {
             if (is_array($list)) {
                 foreach ($list as $desc) {
-                    if (is_array($desc) && str_starts_with(strtolower((string) ($desc['lang'] ?? '')), 'en') && !empty($desc['value'])) {
+                    if (is_array($desc) && str_starts_with(strtolower((string) ($desc['lang'] ?? '')), 'en') && ! empty($desc['value'])) {
                         return trim((string) $desc['value']);
                     }
                 }
-                if (!empty($list[0]['value'])) {
+                if (! empty($list[0]['value'])) {
                     return trim((string) $list[0]['value']);
                 }
             }
@@ -303,6 +263,7 @@ class ScannerController extends Controller
         if ($score >= 4.0) {
             return 'Medium';
         }
+
         return 'Low';
     }
 }

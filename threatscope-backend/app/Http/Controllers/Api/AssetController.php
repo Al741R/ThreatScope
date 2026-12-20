@@ -5,23 +5,29 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAssetRequest;
 use App\Http\Requests\UpdateAssetRequest;
-use App\Models\Asset;
+use App\Repositories\Contracts\AssetRepositoryInterface;
 use Illuminate\Http\JsonResponse;
 
+/**
+ * Handles HTTP for the asset watchlist. All data access goes through
+ * AssetRepositoryInterface (Repository Pattern), injected by Laravel.
+ */
 class AssetController extends Controller
 {
+    public function __construct(
+        private readonly AssetRepositoryInterface $assets,
+    ) {}
+
     public function index(): JsonResponse
     {
-        $assets = Asset::latest()->get();
-
         return response()->json([
-            'data' => $assets,
+            'data' => $this->assets->all(),
         ], 200);
     }
 
     public function store(StoreAssetRequest $request): JsonResponse
     {
-        $asset = Asset::create($request->validated());
+        $asset = $this->assets->create($request->validated());
 
         return response()->json([
             'message' => 'Asset added to watchlist.',
@@ -29,26 +35,29 @@ class AssetController extends Controller
         ], 201);
     }
 
-    public function show(Asset $asset): JsonResponse
+    public function show(int $id): JsonResponse
     {
         return response()->json([
+            'data' => $this->assets->findOrFail($id),
+        ], 200);
+    }
+
+    public function update(UpdateAssetRequest $request, int $id): JsonResponse
+    {
+        $asset = $this->assets->update(
+            $this->assets->findOrFail($id),
+            $request->validated()
+        );
+
+        return response()->json([
+            'message' => 'Asset updated successfully.',
             'data' => $asset,
         ], 200);
     }
 
-    public function update(UpdateAssetRequest $request, Asset $asset): JsonResponse
+    public function destroy(int $id): JsonResponse
     {
-        $asset->update($request->validated());
-
-        return response()->json([
-            'message' => 'Asset updated successfully.',
-            'data' => $asset->fresh(),
-        ], 200);
-    }
-
-    public function destroy(Asset $asset): JsonResponse
-    {
-        $asset->delete();
+        $this->assets->delete($this->assets->findOrFail($id));
 
         return response()->json([
             'message' => 'Asset removed from watchlist.',
