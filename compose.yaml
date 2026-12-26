@@ -12,7 +12,8 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
     ports:
-      - "${DB_HOST_PORT:-3307}:3306"
+      # Host access for tools like HeidiSQL, bound to this computer only
+      - "127.0.0.1:${DB_HOST_PORT:-3307}:3306"
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:

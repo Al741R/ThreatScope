@@ -60,7 +60,7 @@ docker compose ps
 | :--- | :--- |
 | ThreatScope (Vue app) | http://localhost:8080 |
 | REST API | http://localhost:8000/api/assets |
-| MySQL (from the host, e.g. HeidiSQL) | `127.0.0.1:3307`, user and password from `.env` |
+| MySQL (from the host, e.g. HeidiSQL) | `127.0.0.1:3307` (this computer only), user and password from `.env` |
 
 On first start the backend runs the migrations and loads 5 sample assets (set `SEED_DEMO_DATA=false` in `.env` to skip them).
 
@@ -103,7 +103,7 @@ Paste the printed `base64:...` value into `APP_KEY=` in `.env`, then run `docker
 | :--- | :--- | :--- | :--- |
 | `frontend` | `threatscope-frontend` | `threatscope-frontend/Dockerfile` (Node build stage, nginx serve stage) | `8080:80` |
 | `backend` | `threatscope-backend` | `threatscope-backend/Dockerfile` (Composer stage, PHP 8.4 + Apache stage) | `8000:80` |
-| `db` | `threatscope-db` | `mysql:8.4` image | `3307:3306` |
+| `db` | `threatscope-db` | `mysql:8.4` image | `127.0.0.1:3307:3306` |
 
 - **Network:** Compose creates `threatscope_default`. The backend reaches MySQL by its service name, `DB_HOST=db`.
 - **Volume:** MySQL data lives in the named volume `threatscope_db_data`, so it survives `docker compose down` and rebuilds.
