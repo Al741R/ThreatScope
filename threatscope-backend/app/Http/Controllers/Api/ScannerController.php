@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Repositories\Contracts\AssetRepositoryInterface;
 use App\Services\Cvss\CvssScoreExtractor;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -62,7 +63,11 @@ class ScannerController extends Controller
         );
 
         try {
-            $response = Http::timeout(20)
+            // New connections to CIRCL sometimes stall, so give up on one quickly
+            // and try again. Error responses (4xx/5xx) are not retried.
+            $response = Http::connectTimeout(4)
+                ->timeout(10)
+                ->retry(4, 250, fn (\Throwable $e) => $e instanceof ConnectionException, throw: false)
                 ->acceptJson()
                 ->get($endpoint);
         } catch (\Throwable $e) {
