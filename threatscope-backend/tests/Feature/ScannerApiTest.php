@@ -63,4 +63,27 @@ class ScannerApiTest extends TestCase
 
         $this->getJson('/api/assets/999/scan')->assertNotFound();
     }
+
+    public function test_lookup_retries_when_the_connection_to_circl_fails(): void
+    {
+        Http::fakeSequence('vulnerability.circl.lu/*')
+            ->pushFailedConnection('Connection timed out')
+            ->pushFailedConnection('Connection timed out')
+            ->push(['results' => []]);
+
+        $this->getJson('/api/scan?vendor=php&product=php')
+            ->assertOk()
+            ->assertJsonPath('summary.total', 0);
+
+        Http::assertSentCount(3);
+    }
+
+    public function test_lookup_does_not_retry_when_circl_answers_with_an_error(): void
+    {
+        Http::fake(['vulnerability.circl.lu/*' => Http::response([], 500)]);
+
+        $this->getJson('/api/scan?vendor=php&product=php')->assertStatus(502);
+
+        Http::assertSentCount(1);
+    }
 }
