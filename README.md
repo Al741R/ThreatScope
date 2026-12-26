@@ -1,6 +1,176 @@
 # ThreatScope
 
-**ThreatScope** is a decoupled full-stack **Software Asset Watchlist & Live Vulnerability Intelligence Dashboard**. It allows IT administrators and developers to track their internal software stack (vendors, products, and versions) in a local database and run real-time CVE scans against the public **CIRCL Vulnerability-Lookup API**, complete with automated CVSS score extraction and color-coded severity triage.
+**ThreatScope** is a decoupled full-stack **Software Asset Watchlist & Live Vulnerability Intelligence Dashboard**. It lets IT administrators and developers track their software stack (vendors, products and versions) in a database and run real-time CVE scans against the public **CIRCL Vulnerability-Lookup API**, with automatic CVSS score extraction and color-coded severity triage.
+
+This repository is the **IT120 Final Project**: ThreatScope packaged and deployed with **Docker** and **Docker Compose** (frontend, backend and MySQL in three containers), with the **Repository** and **Strategy** software design patterns in the backend.
+
+---
+
+## Quick Start with Docker (recommended)
+
+### Prerequisites
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows: with the WSL 2 engine), or Docker Engine + the Compose plugin on Linux
+- Git
+- Free host ports **8080**, **8000** and **3307** (stop XAMPP/Laragon MySQL and Apache, or change the ports in `.env`)
+
+Check your tools:
+
+```bash
+docker --version
+docker compose version
+```
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Al741R/ThreatScope.git
+cd ThreatScope
+```
+
+### 2. Create your `.env`
+
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+```bash
+# Git Bash / macOS / Linux
+cp .env.example .env
+```
+
+Open `.env` and change `DB_PASSWORD` and `DB_ROOT_PASSWORD`. `.env` is git-ignored, so your passwords never reach GitHub.
+
+### 3. Build and start everything
+
+```bash
+docker compose up --build -d
+```
+
+The first build takes a few minutes. Then check that all three services are up:
+
+```bash
+docker compose ps
+```
+
+### 4. Open the app
+
+| What | URL |
+| :--- | :--- |
+| ThreatScope (Vue app) | http://localhost:8080 |
+| REST API | http://localhost:8000/api/assets |
+| MySQL (from the host, e.g. HeidiSQL) | `127.0.0.1:3307`, user and password from `.env` |
+
+On first start the backend runs the migrations and loads 5 sample assets (set `SEED_DEMO_DATA=false` in `.env` to skip them).
+
+### 5. Stop it
+
+```bash
+docker compose down      # stops and removes the containers; data stays in the volume
+docker compose down -v   # also deletes the database volume (all data)
+```
+
+### Optional: a permanent app key
+
+If `APP_KEY` in `.env` is empty, the backend generates a temporary key on each start, which is fine for local use. To set a permanent one:
+
+```bash
+docker compose run --rm --no-deps --entrypoint php backend artisan key:generate --show
+```
+
+Paste the printed `base64:...` value into `APP_KEY=` in `.env`, then run `docker compose up -d`.
+
+---
+
+## Docker Architecture
+
+```text
+            Browser (your PC)
+           /                 \
+ localhost:8080         localhost:8000  (API calls from the Vue app)
+         |                     |
++--------v---------+  +--------v---------+  +------------------+
+| frontend         |  | backend          |  | db               |
+| nginx + Vue build|  | Laravel 13 API   |->| MySQL 8.4        |
+| port 80          |  | PHP 8.4 + Apache |  | port 3306        |
++------------------+  +------------------+  +--------+---------+
+        Compose network: threatscope_default          |
+                                             volume: threatscope_db_data
+```
+
+| Service | Container | Built from | Ports (host:container) |
+| :--- | :--- | :--- | :--- |
+| `frontend` | `threatscope-frontend` | `threatscope-frontend/Dockerfile` (Node build stage, nginx serve stage) | `8080:80` |
+| `backend` | `threatscope-backend` | `threatscope-backend/Dockerfile` (Composer stage, PHP 8.4 + Apache stage) | `8000:80` |
+| `db` | `threatscope-db` | `mysql:8.4` image | `3307:3306` |
+
+- **Network:** Compose creates `threatscope_default`. The backend reaches MySQL by its service name, `DB_HOST=db`.
+- **Volume:** MySQL data lives in the named volume `threatscope_db_data`, so it survives `docker compose down` and rebuilds.
+- **Environment variables:** all settings (database name, user, passwords, ports, app key) come from `.env` through `compose.yaml`. No secrets are committed.
+- **Startup:** the backend waits for MySQL's health check, then `docker/entrypoint.sh` runs `php artisan migrate --force`, seeds sample data into an empty table, and starts Apache.
+
+### Docker files
+
+| File | Purpose |
+| :--- | :--- |
+| `compose.yaml` | Defines the 3 services, ports, environment, health check and volume |
+| `.env.example` | Template for your git-ignored `.env` |
+| `threatscope-backend/Dockerfile` | Multi-stage build: installs Composer packages, then copies the app into `php:8.4-apache` |
+| `threatscope-backend/docker/entrypoint.sh` | Runs migrations and optional seeding, then starts Apache |
+| `threatscope-backend/.dockerignore` | Keeps `.env`, `vendor/` and logs out of the image |
+| `threatscope-frontend/Dockerfile` | Multi-stage build: `npm ci` + `npm run build` on Node 22, then serves `dist/` with nginx |
+| `threatscope-frontend/docker/nginx.conf` | Serves the SPA and falls back to `index.html` for Vue Router paths |
+| `threatscope-frontend/.dockerignore` | Keeps `node_modules/` and `dist/` out of the build context |
+
+---
+
+## Docker Command Reference
+
+| Purpose | Command |
+| :--- | :--- |
+| Build the backend image on its own | `docker build -t threatscope-backend ./threatscope-backend` |
+| List images | `docker images` |
+| Build and start all services | `docker compose up --build -d` |
+| Show Compose services | `docker compose ps` |
+| Show running / all containers | `docker ps` / `docker ps -a` |
+| View logs | `docker logs threatscope-backend` / `docker compose logs` |
+| Inspect a container | `docker inspect threatscope-backend` |
+| Stop / start a container | `docker stop threatscope-backend` / `docker start threatscope-backend` |
+| Remove a stopped container | `docker rm <container_name>` |
+| List / inspect volumes | `docker volume ls` / `docker volume inspect threatscope_db_data` |
+| Query the database | `docker exec -it threatscope-db mysql -u threatscope -p threatscope_db -e "SELECT * FROM assets;"` |
+| Run the backend tests | `docker exec threatscope-backend php artisan test` |
+| Stop and remove all services | `docker compose down` |
+
+Running the tests inside the container is safe: `phpunit.xml` forces an in-memory SQLite database, so your MySQL data is never touched.
+
+---
+
+## Software Design Patterns
+
+### Repository Pattern (main pattern)
+
+Controllers never query the database directly. They depend on an interface, and Laravel's service container injects the Eloquent (MySQL) implementation.
+
+| File | Role |
+| :--- | :--- |
+| `app/Repositories/Contracts/AssetRepositoryInterface.php` | The contract: `all`, `findOrFail`, `create`, `update`, `delete` |
+| `app/Repositories/EloquentAssetRepository.php` | The only class that runs Eloquent queries for assets |
+| `app/Providers/AppServiceProvider.php` | Binds the interface to the Eloquent class |
+| `app/Http/Controllers/Api/AssetController.php`, `ScannerController.php` | Receive the interface through constructor injection |
+
+### Strategy Pattern (CVSS parsing)
+
+CIRCL returns CVEs in three formats. Each format has its own strategy class, and a context class tries them in order.
+
+| File | Role |
+| :--- | :--- |
+| `app/Services/Cvss/CvssExtractionStrategy.php` | The strategy interface |
+| `app/Services/Cvss/Cve5CvssStrategy.php`, `Nvd2CvssStrategy.php`, `LegacyCvssStrategy.php` | One strategy per feed format |
+| `app/Services/Cvss/CvssScoreExtractor.php` | The context: returns the first score a strategy finds |
+
+Tests: `tests/Feature/AssetApiTest.php`, `tests/Feature/ScannerApiTest.php`, `tests/Unit/CvssScoreExtractorTest.php`.
 
 ---
 
@@ -19,201 +189,13 @@
 
 | Layer | Technology |
 | :--- | :--- |
-| **Backend** | Laravel (PHP 8.2+), Eloquent ORM, Laravel HTTP Client |
-| **Database** | MySQL (`threatscope_db`) |
+| **Backend** | Laravel 13 (PHP 8.4), Eloquent ORM, Laravel HTTP Client |
+| **Database** | MySQL 8.4 (`threatscope_db`) |
 | **Frontend** | Vue 3 (Composition API, plain JavaScript), Vite |
 | **State & Routing** | Pinia, Vue Router, Axios |
-| **Styling** | Vanilla CSS (no Tailwind CSS, no TypeScript) |
+| **Styling** | Vanilla CSS |
+| **Containers** | Docker, Docker Compose, nginx, Apache |
 | **External Data Source** | [CIRCL Vulnerability-Lookup API](https://vulnerability.circl.lu/) |
-
----
-
-## System Architecture
-
-```text
-+-----------------------------------+
-|      Vue 3 Frontend (SPA)         |
-|  http://localhost:5173            |
-|  Pinia Stores | Vue Router | CSS  |
-+-----------------+-----------------+
-                  |  Axios (JSON over HTTP + CORS)
-                  v
-+-----------------------------------+
-|     Laravel REST API Backend      |
-|  http://127.0.0.1:8000/api        |
-|  AssetController | ScannerCtrl    |
-+--------+-----------------+--------+
-         |                 |
-         v                 v
-+-----------------+  +------------------------------+
-| MySQL Database  |  | CIRCL Vulnerability-Lookup   |
-| threatscope_db  |  | https://vulnerability.circl.lu|
-| (assets table)  |  | (Live CVE & CVSS Feeds)      |
-+-----------------+  +------------------------------+
-```
-
----
-
-## Repository Structure
-
-```text
-ThreatScope/
-├── README.md
-├── threatscope-backend/                 # Laravel REST API
-│   ├── app/
-│   │   ├── Http/
-│   │   │   ├── Controllers/Api/
-│   │   │   │   ├── AssetController.php      # CRUD endpoints for tracked assets
-│   │   │   │   └── ScannerController.php    # CIRCL API proxy & JSON normalizer
-│   │   │   └── Requests/
-│   │   │       ├── StoreAssetRequest.php    # Create validation & normalization
-│   │   │       └── UpdateAssetRequest.php   # Partial update validation
-│   │   └── Models/
-│   │       └── Asset.php                    # Eloquent model ($fillable)
-│   ├── config/
-│   │   └── cors.php                         # Cross-origin rules for Vue frontend
-│   ├── database/
-│   │   ├── migrations/
-│   │   │   └── *_create_assets_table.php    # assets table schema
-│   │   └── seeders/
-│   │       ├── AssetSeeder.php              # 5 realistic starter software assets
-│   │       └── DatabaseSeeder.php
-│   ├── routes/
-│   │   └── api.php                          # REST API route definitions
-│   └── .env.example
-│
-└── threatscope-frontend/                # Vue 3 + Vite SPA
-    ├── src/
-    │   ├── assets/
-    │   │   └── style.css                    # Global styles & CVSS severity classes
-    │   ├── components/
-    │   │   ├── AssetForm.vue                # Add / Edit software asset form
-    │   │   ├── AssetList.vue                # Watchlist table with Scan/Edit/Delete
-    │   │   └── VulnerabilityCard.vue        # Color-coded CVE & CVSS card
-    │   ├── router/
-    │   │   └── index.js                     # Routes: / (Dashboard), /assets (Watchlist)
-    │   ├── services/
-    │   │   └── api.js                       # Centralized Axios client
-    │   ├── stores/
-    │   │   ├── assetStore.js                # Pinia store for CRUD operations
-    │   │   └── scannerStore.js              # Pinia store for CIRCL scan state & cache
-    │   ├── views/
-    │   │   ├── DashboardView.vue            # Live scanner dashboard & triage filters
-    │   │   └── ManageAssetsView.vue         # Asset watchlist management view
-    │   ├── App.vue                          # Root layout & navigation bar
-    │   └── main.js                          # App entry point
-    ├── index.html
-    ├── package.json
-    └── vite.config.js
-```
-
----
-
-## Prerequisites
-
-Ensure you have the following installed on your machine:
-
-- **PHP 8.2+** and **Composer**
-- **MySQL** (recommended: [Laragon](https://laragon.org/) or XAMPP)
-- **Node.js (v18+)** and **npm**
-- **Git**
-
----
-
-## Local Setup & Installation
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/Al741R/ThreatScope.git
-cd ThreatScope
-```
-
----
-
-### 2. Backend Setup (`threatscope-backend`)
-
-Open a terminal inside `threatscope-backend/`:
-
-```bash
-cd threatscope-backend
-composer install
-```
-
-Create your local `.env` file:
-
-```powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-```
-
-```bash
-# Git Bash / macOS / Linux
-cp .env.example .env
-```
-
-Generate the Laravel application key:
-
-```bash
-php artisan key:generate
-```
-
-Create a MySQL database named `threatscope_db` in **phpMyAdmin** or **HeidiSQL**, then configure the database connection in `threatscope-backend/.env`:
-
-```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=threatscope_db
-DB_USERNAME=root
-DB_PASSWORD=
-```
-
-*(If your local MySQL `root` user has a password, place it inside quotes in `DB_PASSWORD="your_password"`.)*
-
-Verify that `threatscope-backend/config/cors.php` allows your local Vue dev server:
-
-```php
-'paths' => ['api/*', 'sanctum/csrf-cookie'],
-'allowed_methods' => ['*'],
-'allowed_origins' => ['http://localhost:5173', 'http://127.0.0.1:5173'],
-'allowed_headers' => ['*'],
-```
-
-Clear cached config, run migrations with seed data, and start the API server:
-
-```bash
-php artisan config:clear
-php artisan migrate --seed
-php artisan serve
-```
-
-The Laravel API will be live at **`http://127.0.0.1:8000`**.
-
----
-
-### 3. Frontend Setup (`threatscope-frontend`)
-
-Open a **second terminal** inside `threatscope-frontend/`:
-
-```bash
-cd threatscope-frontend
-npm install
-```
-
-*(Optional)* Create a `.env` file inside `threatscope-frontend/` if your Laravel API runs on a different host or port (defaults to `http://127.0.0.1:8000/api`):
-
-```env
-VITE_API_BASE_URL=http://127.0.0.1:8000/api
-```
-
-Start the Vite development server:
-
-```bash
-npm run dev
-```
-
-Open **`http://localhost:5173`** in your browser.
 
 ---
 
@@ -237,7 +219,7 @@ Open **`http://localhost:5173`** in your browser.
 
 ## REST API Reference
 
-Base URL: `http://127.0.0.1:8000/api`  
+Base URL: `http://localhost:8000/api` (Docker) or `http://127.0.0.1:8000/api` (local dev server)  
 Include the header `Accept: application/json` on all requests.
 
 ### Asset Watchlist (CRUD)
@@ -322,48 +304,38 @@ Vulnerabilities returned by Laravel are automatically sorted by highest CVSS sco
 
 ---
 
-## Team Collaboration & Git Workflow
+## Local Development without Docker (optional)
 
-To keep `main` stable and avoid merge conflicts:
+Requires PHP 8.4+, Composer, MySQL (e.g. Laragon), Node.js 22+ and npm.
 
-1. **Never push directly to `main`.** Always create a dedicated feature or styling branch.
-2. **Sync before starting a new task:**
-   ```bash
-   git checkout main
-   git pull origin main
-   git checkout -b feat/your-task-name
-   ```
-3. **Commit focused changes and push your branch:**
-   ```bash
-   git add .
-   git commit -m "Describe your change clearly"
-   git push -u origin feat/your-task-name
-   ```
-4. **Open a Pull Request (PR)** targeting `main` and request a review before merging.
-5. **Frontend Contributors:** Feel free to enhance HTML structure, layout, responsiveness, and CSS, while preserving existing Vue bindings (`v-model`, `@click`, `@submit`, props, and Pinia store calls).
-6. **Never commit ignored/sensitive files:** `.env`, `vendor/`, and `node_modules/` are intentionally excluded via `.gitignore`.
+**Backend** (`threatscope-backend/`):
+
+```bash
+composer install
+cp .env.example .env          # set DB_DATABASE, DB_USERNAME, DB_PASSWORD for your local MySQL
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve             # http://127.0.0.1:8000
+```
+
+**Frontend** (`threatscope-frontend/`, in a second terminal):
+
+```bash
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+CORS allows `http://localhost:5173` by default. Set `CORS_ALLOWED_ORIGINS` (comma-separated) in the backend `.env` to change it.
 
 ---
 
 ## Troubleshooting
 
-### Laravel asks to create an SQLite database on `php artisan migrate`
-Your `.env` file still defaults to SQLite or has cached config. Confirm `DB_CONNECTION=mysql` (with no `#` prefix) in `threatscope-backend/.env`, save the file, and run:
-```bash
-php artisan config:clear
-php artisan migrate --seed
-```
-
-### `SQLSTATE[HY000] [1045] Access denied for user 'root'@'localhost'`
-- Verify your MySQL `root` password in `.env`.
-- If using Laragon on Windows, ensure no standalone Windows MySQL service (`MySQL80`) is occupying port `3306`, or update `DB_PORT` to match Laragon's MySQL port.
-
-### `502 Bad Gateway` / `cURL error 60: SSL certificate problem` during CIRCL scans
-On Windows/Laragon, PHP's cURL may need a CA bundle path. Open your active `php.ini`, uncomment the following lines, point them to Laragon's certificate file, and restart `php artisan serve`:
-```ini
-curl.cainfo = "C:\laragon\etc\ssl\cacert.pem"
-openssl.cafile = "C:\laragon\etc\ssl\cacert.pem"
-```
-
-### CORS Errors in the Browser Console
-Confirm `threatscope-backend/config/cors.php` includes `'http://localhost:5173'` in `allowed_origins`, then run `php artisan config:clear` and restart Laravel.
+| Symptom | Fix |
+| :--- | :--- |
+| `port is already allocated` | Another program uses 8080, 8000 or 3307. Stop it, or change `FRONTEND_PORT`, `BACKEND_PORT` or `DB_HOST_PORT` in `.env`, then `docker compose up --build -d`. |
+| `exec entrypoint.sh: no such file or directory` | `threatscope-backend/docker/entrypoint.sh` has Windows (CRLF) line endings. Save it with LF and rebuild. Running `git config --global core.autocrlf input` before cloning prevents this. |
+| Backend restarts; logs show `Access denied for user` | You changed the DB password after MySQL first started. Run `docker compose down -v` (deletes data), then `docker compose up -d`. |
+| Assets don't load; the browser console shows a CORS error | Use the default ports, or rebuild after changing `FRONTEND_PORT` so CORS and the API URL match. |
+| Scans fail with "Failed to reach CIRCL" | The backend container has no internet (VPN or firewall). Test with `docker exec threatscope-backend curl -I https://vulnerability.circl.lu`. |
+| Local dev: `cURL error 60: SSL certificate problem` on Laragon | Point `curl.cainfo` and `openssl.cafile` in `php.ini` to `C:\laragon\etc\ssl\cacert.pem`, then restart `php artisan serve`. |
