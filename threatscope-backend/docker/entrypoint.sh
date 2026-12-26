@@ -1,5 +1,6 @@
-#!/bin/sh
-set -e
+#!/bin/bash
+# -o pipefail: a failing command inside a pipe also stops the script
+set -eo pipefail
 
 # Settings come from environment variables (see compose.yaml).
 # If .env gave no APP_KEY, make a temporary one for this run so the app
